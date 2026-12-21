@@ -121,15 +121,23 @@ lib/
 ## Deploy as a separate project
 
 This folder is independent of `cpdl-sundry-portal` and has its own
-`package.json`, build and browser storage. To put it online on a new URL without
-touching the current Sundry deployment:
+`package.json`, build and browser storage.
 
-1. Create a new GitHub repository, for example
-   `oshowritescode/cpdl-enforcement-calculator`.
-2. Push the contents of this folder to that new repository.
-3. In Vercel, create a new project and import only the new repository. Use the
-   Next.js preset; no environment variables are required.
-4. Deploy. Vercel will provide a new URL for the enforcement calculator.
+- **Live URL:** https://cpdl-enforcement-calculator.vercel.app
+- **GitHub repository:** https://github.com/oshowritescode/cpdl-enforcement-calculator
+- **Vercel project:** `cpdl-enforcement-calculator` (separate from
+  `calculate_sundry`)
+
+The first production deployment was made with the Vercel CLI from this folder.
+To redeploy from the command line:
+
+```bash
+npx vercel deploy --prod
+```
+
+Automatic deployments on every GitHub push can be enabled in the Vercel project
+settings by connecting the GitHub repository through the Vercel GitHub
+integration.
 
 Do not connect this folder to the existing `calculate_sundry` Vercel project.
 
