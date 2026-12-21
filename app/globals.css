@@ -5825,27 +5825,6 @@ input[type="number"]::-webkit-inner-spin-button {
 /* Enforcement calculator                                                     */
 /* -------------------------------------------------------------------------- */
 
-.revision-table {
-  min-width: 620px;
-}
-
-.revision-table td {
-  vertical-align: middle;
-}
-
-.revision-period {
-  min-width: 168px;
-  color: var(--ink-700);
-  font-size: calc(10.5px * var(--font-scale));
-  font-weight: 500;
-  line-height: 1.35;
-}
-
-.revision-hint {
-  margin-top: 10px;
-  margin-bottom: 0;
-}
-
 .field-helper {
   margin-top: 6px;
   margin-bottom: 0;
@@ -5876,6 +5855,7 @@ input[type="number"]::-webkit-inner-spin-button {
 }
 
 .net-enforcement {
+  min-width: 760px;
   margin-top: 10px;
 }
 
@@ -5885,17 +5865,7 @@ input[type="number"]::-webkit-inner-spin-button {
   white-space: normal;
 }
 
-@media (max-width: 720px) {
-  .revision-table {
-    min-width: 560px;
-  }
-}
-
 @media print {
-  .revision-table {
-    min-width: 0;
-  }
-
   .breakup-card > .table-wrap {
     margin: 10px 12px 0;
   }
@@ -5914,29 +5884,29 @@ input[type="number"]::-webkit-inner-spin-button {
 
   .net-enforcement th,
   .net-enforcement td {
-    padding: 4px 3px;
-    font-size: 8.5px;
+    padding: 5px 5px;
+    font-size: 9px;
     white-space: normal;
   }
 
   .net-enforcement th:nth-child(1),
   .net-enforcement td:nth-child(1) {
-    width: 3.5%;
+    width: 4%;
   }
 
   .net-enforcement th:nth-child(2),
   .net-enforcement td:nth-child(2) {
-    width: 11%;
+    width: 24%;
   }
 
   .net-enforcement th:nth-child(3),
   .net-enforcement td:nth-child(3) {
-    width: 7%;
+    width: 13%;
   }
 
   .net-enforcement th:nth-child(4),
   .net-enforcement td:nth-child(4) {
-    width: 17%;
+    width: 13%;
   }
 
   .net-enforcement th:nth-child(5),
@@ -5946,7 +5916,7 @@ input[type="number"]::-webkit-inner-spin-button {
 
   .net-enforcement th:nth-child(6),
   .net-enforcement td:nth-child(6) {
-    width: 11.5%;
+    width: 9%;
   }
 
   .net-enforcement th:nth-child(7),
@@ -5956,17 +5926,7 @@ input[type="number"]::-webkit-inner-spin-button {
 
   .net-enforcement th:nth-child(8),
   .net-enforcement td:nth-child(8) {
-    width: 9%;
-  }
-
-  .net-enforcement th:nth-child(9),
-  .net-enforcement td:nth-child(9) {
-    width: 11%;
-  }
-
-  .net-enforcement th:nth-child(10),
-  .net-enforcement td:nth-child(10) {
-    width: 12%;
+    width: 19%;
   }
 }
 

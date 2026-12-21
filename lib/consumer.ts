@@ -9,8 +9,6 @@ export interface ConsumerDetails {
   mf: string;
   division: string;
   subDivision: string;
-  currentBalance: string;
-  netPayable: string;
   premisesType: string;
   rateCategory: string;
   meterNumber: string;
@@ -25,8 +23,6 @@ export const EMPTY_CONSUMER: ConsumerDetails = {
   mf: "",
   division: "",
   subDivision: "",
-  currentBalance: "",
-  netPayable: "",
   premisesType: "",
   rateCategory: "",
   meterNumber: "",
@@ -75,10 +71,6 @@ export function readConsumer(): ConsumerDetails {
       subDivision: normalizeDivision(
         typeof parsed.subDivision === "string" ? parsed.subDivision : "",
       ),
-      currentBalance:
-        typeof parsed.currentBalance === "string" ? parsed.currentBalance : "",
-      netPayable:
-        typeof parsed.netPayable === "string" ? parsed.netPayable : "",
       premisesType:
         typeof parsed.premisesType === "string" ? parsed.premisesType : "",
       rateCategory:

@@ -60,7 +60,7 @@ export default function GuidePage() {
       <PageHeader
         section="Reference · Guide"
         title="How this portal works"
-        description="How the enforcement calculator assesses units, applies the tariff period of each bill revision date, doubles the charge heads, and reconciles the result with already charged entries."
+        description="How the enforcement calculator assesses units, splits the revision period at tariff cut-offs, doubles the charge heads, and reconciles the result with already charged entries."
         facts={[
           { label: "Method", value: "L × D × H × F × months" },
           { label: "Enforcement", value: "Tariff × 2" },
@@ -121,7 +121,9 @@ export default function GuidePage() {
                   the consumer credentials.
                 </li>
                 <li>
-                  Add each bill revision date and its revision time in months.
+                  Select the revision period using <strong>From date</strong> and{" "}
+                  <strong>To date</strong>. The days between the dates are shown
+                  automatically.
                 </li>
                 <li>
                   Enter load, days per month, hours per day, demand factor and
@@ -185,22 +187,23 @@ export default function GuidePage() {
                 Enter 40 for 40%, which is used as 0.40 in the formula.
               </li>
               <li>
-                <strong>Revision months</strong> is the total of the months
-                entered across all bill revision rows.
+                <strong>Revision months</strong> are the days between the from
+                and to dates divided by 30. For example, 55 days = 1.83 months.
               </li>
             </ul>
             <p>
               Total assessed units are rounded to whole units. Units are then
-              allocated across the revision rows in proportion to each row&apos;s
-              months.
+              allocated across tariff periods in proportion to their days.
             </p>
 
-            <h3>2. Bill revision rows</h3>
+            <h3>2. Revision period &amp; tariff periods</h3>
             <p>
-              Each row has a <strong>bill revision date</strong> and a number of{" "}
-              <strong>months</strong>. The date selects the tariff period in
-              force on that date, so rows that fall in different tariff periods
-              are billed with the correct schedule:
+              Enter the revision period as a <strong>From date</strong> and a{" "}
+              <strong>To date</strong>. The from date is excluded and the to date
+              is included, so the Days readout is the to date minus the from
+              date. The period is split at tariff-period cut-offs, so parts that
+              fall in different tariff periods are billed with the correct
+              schedule:
             </p>
             <div className="guide-periods">
               {TARIFF_PERIODS.map((period) => (
@@ -211,15 +214,15 @@ export default function GuidePage() {
               ))}
             </div>
             <p>
-              Within each row, slab limits and fixed charges are applied for the
-              months entered on that row.
+              For each part of the revision period, slab limits and fixed charges
+              are applied for that part&apos;s months (days ÷ 30).
             </p>
 
             <h3>3. Tariff charges</h3>
             <ul>
               <li>
                 <strong>Energy charges (EC)</strong> use the slab or flat rates
-                of the tariff category for the row&apos;s tariff period.
+                of the tariff category for the part&apos;s tariff period.
               </li>
               <li>
                 <strong>Electricity duty (ED)</strong> uses the category ED rate:
@@ -320,7 +323,7 @@ export default function GuidePage() {
               Every enforcement calculation is saved automatically to browser
               history. The newest record appears first, up to 100 records.
               Expand <strong>View calculation details</strong> to see the
-              formula, revision rows, base tariff and × 2 amounts.
+              formula, revision period, base tariff and × 2 amounts.
             </p>
             <p>
               Use <strong>Print / save PDF</strong> on a history card to print

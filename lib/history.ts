@@ -12,31 +12,22 @@ import type {
   EnforcementSegment,
 } from "@/lib/enforcement";
 
-export const HISTORY_STORAGE_KEY = "cpdl-enforcement-calculation-history-v1";
+export const HISTORY_STORAGE_KEY = "cpdl-enforcement-calculation-history-v2";
 export const HISTORY_UPDATED_EVENT = "cpdl:history-updated";
 export const HISTORY_LIMIT = 100;
-
-export interface HistoryEnforcementRow {
-  date: string;
-  months: number;
-  period: TariffPeriodId;
-  periodLabel: string;
-  units: number;
-}
 
 export interface HistoryEnforcement {
   load: number;
   /** Working days per month (D). */
-  days: number;
+  daysPerMonth: number;
   /** Supply hours per day (H). */
-  hours: number;
+  hoursPerDay: number;
   /** Demand factor as a percentage (e.g. 40 for 40%). */
   factorPercent: number;
   /** Effective factor used in the formula (e.g. 0.4). */
   factor: number;
   totalMonths: number;
   multiplier: number;
-  rows: HistoryEnforcementRow[];
   /** Tariff charges before the enforcement multiplier. */
   base: EnforcementCharges;
 }
@@ -106,11 +97,13 @@ function isEnforcementSegment(value: unknown): value is EnforcementSegment {
 
   return (
     typeof segment.id === "string" &&
-    isIsoDate(segment.date) &&
-    isNumber(segment.months) &&
     typeof segment.period === "string" &&
     PERIOD_IDS.includes(segment.period as TariffPeriodId) &&
     typeof segment.label === "string" &&
+    isIsoDate(segment.from) &&
+    isIsoDate(segment.to) &&
+    isNumber(segment.days) &&
+    isNumber(segment.months) &&
     isNumber(segment.units) &&
     isNumber(segment.energy) &&
     isNumber(segment.edRate) &&
@@ -144,21 +137,6 @@ function isCharges(value: unknown): value is EnforcementCharges {
   );
 }
 
-function isEnforcementRow(value: unknown): value is HistoryEnforcementRow {
-  if (!value || typeof value !== "object") return false;
-
-  const row = value as Record<string, unknown>;
-
-  return (
-    isIsoDate(row.date) &&
-    isNumber(row.months) &&
-    typeof row.period === "string" &&
-    PERIOD_IDS.includes(row.period as TariffPeriodId) &&
-    typeof row.periodLabel === "string" &&
-    isNumber(row.units)
-  );
-}
-
 function isEnforcement(value: unknown): value is HistoryEnforcement {
   if (!value || typeof value !== "object") return false;
 
@@ -166,14 +144,12 @@ function isEnforcement(value: unknown): value is HistoryEnforcement {
 
   return (
     isNumber(enforcement.load) &&
-    isNumber(enforcement.days) &&
-    isNumber(enforcement.hours) &&
+    isNumber(enforcement.daysPerMonth) &&
+    isNumber(enforcement.hoursPerDay) &&
     isNumber(enforcement.factorPercent) &&
     isNumber(enforcement.factor) &&
     isNumber(enforcement.totalMonths) &&
     isNumber(enforcement.multiplier) &&
-    Array.isArray(enforcement.rows) &&
-    enforcement.rows.every(isEnforcementRow) &&
     isCharges(enforcement.base)
   );
 }

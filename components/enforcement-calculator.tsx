@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
   AlertTriangle,
@@ -11,33 +11,28 @@ import {
   CircleCheck,
   Copy,
   Info,
-  Plus,
   Printer,
   RotateCcw,
-  Trash2,
 } from "lucide-react";
 import {
   FIXED_LOAD_FACTOR,
   TARIFFS,
   TARIFF_GROUPS,
+  billingDays,
   getConsumptionUnit,
   getDefaultSubtype,
   getLoadLabel,
   getLoadUnit,
   getSubtypeLabel,
   getSubtypeOptions,
-  getTariffPeriod,
-  tariffPeriodFor,
   type TariffKey,
   type TariffSubtype,
 } from "@/lib/tariff";
 import {
+  DAYS_PER_MONTH,
   ENFORCEMENT_MULTIPLIER,
-  MAX_REVISION_ROWS,
-  addMonthsToIso,
   calculateEnforcement,
   type EnforcementResult,
-  type RevisionRowInput,
 } from "@/lib/enforcement";
 import {
   formatCurrency,
@@ -56,40 +51,35 @@ import {
 } from "@/lib/consumer";
 import { BillBreakup } from "@/components/bill-breakup";
 
-interface RevisionRow {
-  id: string;
-  date: string;
-  months: string;
-}
-
 interface FormState {
-  rows: RevisionRow[];
+  from: string;
+  to: string;
   category: TariffKey;
   subtype: TariffSubtype;
   load: string;
-  days: string;
-  hours: string;
+  daysPerMonth: string;
+  hoursPerDay: string;
   factorPercent: string;
   fppcaPercent: string;
 }
 
 interface FormErrors {
-  rows?: string;
-  rowErrors?: Record<string, string>;
+  period?: string;
   load?: string;
-  days?: string;
-  hours?: string;
+  daysPerMonth?: string;
+  hoursPerDay?: string;
   factorPercent?: string;
   fppcaPercent?: string;
 }
 
 type ScalarField =
+  | "from"
+  | "to"
   | "load"
-  | "days"
-  | "hours"
+  | "daysPerMonth"
+  | "hoursPerDay"
   | "factorPercent"
   | "fppcaPercent";
-type RevisionField = "date" | "months";
 
 interface StoredResult {
   estimate: EnforcementResult;
@@ -106,17 +96,14 @@ interface StatusState {
   message: string;
 }
 
-function emptyRow(id: string): RevisionRow {
-  return { id, date: "", months: "" };
-}
-
 const INITIAL_FORM: FormState = {
-  rows: [{ id: "revision-1", date: "", months: "1" }],
+  from: "",
+  to: "",
   category: "LTDS-II",
   subtype: getDefaultSubtype("LTDS-II"),
   load: "5",
-  days: "30",
-  hours: "8",
+  daysPerMonth: "30",
+  hoursPerDay: "8",
   factorPercent: "40",
   fppcaPercent: "0",
 };
@@ -124,11 +111,11 @@ const INITIAL_FORM: FormState = {
 const INITIAL_STATUS: StatusState = {
   tone: "idle",
   message:
-    "Enter the load, days, hours, factor and bill revision rows, then calculate the enforcement bill.",
+    "Enter the revision period, load, days, hours and factor, then calculate the enforcement bill.",
 };
 
-const DRAFT_KEY = "cpdl-enforcement-draft-v1";
-const RESULT_KEY = "cpdl-enforcement-result-v1";
+const DRAFT_KEY = "cpdl-enforcement-draft-v2";
+const RESULT_KEY = "cpdl-enforcement-result-v2";
 
 function asString(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value : fallback;
@@ -145,22 +132,6 @@ function parseNumber(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function isValidIsoDate(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return false;
-
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const date = new Date(Date.UTC(year, month - 1, day));
-
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-  );
-}
-
 function readDraft(): FormState | null {
   if (typeof window === "undefined") return null;
 
@@ -175,31 +146,21 @@ function readDraft(): FormState | null {
     const category = data.category;
 
     if (typeof category !== "string" || !isTariffKey(category)) return null;
-    if (!Array.isArray(data.rows) || data.rows.length === 0) return null;
-
-    const rows = data.rows.slice(0, MAX_REVISION_ROWS).map((value, index) => {
-      const row =
-        typeof value === "object" && value !== null
-          ? (value as Record<string, unknown>)
-          : {};
-
-      return {
-        id: asString(row.id, `revision-${index + 1}`),
-        date: asString(row.date),
-        months: asString(row.months),
-      };
-    });
 
     return {
-      rows,
+      from: asString(data.from),
+      to: asString(data.to),
       category,
       subtype: asString(
         data.subtype,
         getDefaultSubtype(category),
       ) as TariffSubtype,
       load: asString(data.load, INITIAL_FORM.load),
-      days: asString(data.days, INITIAL_FORM.days),
-      hours: asString(data.hours, INITIAL_FORM.hours),
+      daysPerMonth: asString(
+        data.daysPerMonth,
+        INITIAL_FORM.daysPerMonth,
+      ),
+      hoursPerDay: asString(data.hoursPerDay, INITIAL_FORM.hoursPerDay),
       factorPercent: asString(
         data.factorPercent,
         INITIAL_FORM.factorPercent,
@@ -237,7 +198,6 @@ function isStoredResult(value: unknown): value is StoredResult {
     !!enforcement &&
     typeof enforcement === "object" &&
     typeof enforcement.totalMonths === "number" &&
-    Array.isArray(enforcement.rows) &&
     !!status &&
     typeof status === "object" &&
     typeof status.message === "string" &&
@@ -276,17 +236,6 @@ function writeStoredResult(result: StoredResult | null): void {
   }
 }
 
-function nextRowNumber(rows: RevisionRow[]): number {
-  let max = rows.length;
-
-  for (const row of rows) {
-    const match = /^revision-(\d+)$/.exec(row.id);
-    if (match) max = Math.max(max, Number(match[1]));
-  }
-
-  return max + 1;
-}
-
 function buildReport(estimate: EnforcementResult): string {
   const config = TARIFFS[estimate.category];
   const loadUnit = getLoadUnit(config);
@@ -299,15 +248,12 @@ function buildReport(estimate: EnforcementResult): string {
     `Tariff category: ${estimate.category}`,
     `Tariff subtype: ${getSubtypeLabel(estimate.category, estimate.subtype)}`,
     "",
-    "BILL REVISION ROWS",
-    ...estimate.segments.map(
-      (segment) =>
-        `${formatDate(segment.date)} · ${formatQuantity(segment.months)} ${
-          segment.months === 1 ? "month" : "months"
-        } · ${segment.label} · ${formatQuantity(segment.units)} ${estimate.unit} · base ${formatCurrency(
-          segment.total,
-        )}`,
-    ),
+    "REVISION PERIOD",
+    `${formatDate(estimate.from)} to ${formatDate(estimate.to)}`,
+    `Revision days: ${formatQuantity(estimate.days)}`,
+    `Revision months: ${formatQuantity(estimate.totalMonths)} (${formatQuantity(
+      estimate.days,
+    )} days ÷ ${DAYS_PER_MONTH})`,
     "",
     "ASSESSED UNITS",
     `Load (L): ${formatQuantity(estimate.load)} ${loadUnit}`,
@@ -321,11 +267,19 @@ function buildReport(estimate: EnforcementResult): string {
       estimate.daysPerMonth,
     )} days × ${formatQuantity(estimate.hoursPerDay)} hrs × ${formatQuantity(
       estimate.factorPercent,
-    )}% × ${formatQuantity(estimate.totalMonths)} ${
-      estimate.totalMonths === 1 ? "month" : "months"
-    } = ${formatQuantity(estimate.units)} ${estimate.unit}`,
+    )}% × ${formatQuantity(estimate.totalMonths)} months = ${formatQuantity(
+      estimate.units,
+    )} ${estimate.unit}`,
     "",
     "BASE TARIFF CHARGES (BEFORE × 2)",
+    ...estimate.segments.map(
+      (segment) =>
+        `${segment.label} (${formatDate(segment.from)} – ${formatDate(
+          segment.to,
+        )}, ${formatQuantity(segment.days)} days): ${formatQuantity(
+          segment.units,
+        )} ${estimate.unit} · base ${formatCurrency(segment.total)}`,
+    ),
     ...estimate.rows.map(
       (row) =>
         `${row.label}: ${formatQuantity(row.units)} × ${formatCurrency(
@@ -357,11 +311,6 @@ function buildReport(estimate: EnforcementResult): string {
   return lines.join("\n");
 }
 
-function rowPeriodLabel(date: string): string {
-  if (!isValidIsoDate(date)) return "—";
-  return getTariffPeriod(tariffPeriodFor(date)).label;
-}
-
 export function EnforcementCalculator() {
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [errors, setErrors] = useState<FormErrors>({});
@@ -374,7 +323,6 @@ export function EnforcementCalculator() {
   const reportRef = useRef("");
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const formRef = useRef<FormState>(INITIAL_FORM);
-  const nextRowId = useRef(2);
   const hadDraft = useRef(false);
   const [restored, setRestored] = useState(false);
 
@@ -394,7 +342,6 @@ export function EnforcementCalculator() {
     if (draft) {
       hadDraft.current = true;
       formRef.current = draft;
-      nextRowId.current = nextRowNumber(draft.rows);
       setForm(draft);
       setStatus({
         tone: "idle",
@@ -458,10 +405,7 @@ export function EnforcementCalculator() {
       let synced = formRef.current;
       let didChange = false;
 
-      if (
-        consumer.load.trim() !== "" &&
-        synced.load !== consumer.load
-      ) {
+      if (consumer.load.trim() !== "" && synced.load !== consumer.load) {
         synced = { ...synced, load: consumer.load };
         didChange = true;
       }
@@ -498,74 +442,42 @@ export function EnforcementCalculator() {
   const loadLabel = getLoadLabel(config);
   const subtypeOptions = getSubtypeOptions(form.category);
 
+  const livePeriodDays = billingDays(form.from, form.to);
+  const periodValid = livePeriodDays !== null && livePeriodDays > 0;
+  const liveMonths = periodValid
+    ? (livePeriodDays as number) / DAYS_PER_MONTH
+    : 0;
+
   const liveLoad = parseNumber(form.load);
-  const liveDays = parseNumber(form.days);
-  const liveHours = parseNumber(form.hours);
+  const liveDaysPerMonth = parseNumber(form.daysPerMonth);
+  const liveHoursPerDay = parseNumber(form.hoursPerDay);
   const liveFactorPercent = parseNumber(form.factorPercent);
   const liveFppcaPercent = parseNumber(form.fppcaPercent);
 
   const validLoad = liveLoad !== null && liveLoad > 0;
-  const validDays = liveDays !== null && liveDays > 0 && liveDays <= 31;
-  const validHours = liveHours !== null && liveHours > 0 && liveHours <= 24;
+  const validDaysPerMonth =
+    liveDaysPerMonth !== null &&
+    liveDaysPerMonth > 0 &&
+    liveDaysPerMonth <= 31;
+  const validHoursPerDay =
+    liveHoursPerDay !== null && liveHoursPerDay > 0 && liveHoursPerDay <= 24;
   const validFactor =
     liveFactorPercent !== null &&
     liveFactorPercent > 0 &&
     liveFactorPercent <= 100;
 
-  const rowPreviews = useMemo(
-    () =>
-      form.rows.map((row) => {
-        const monthsValue = parseNumber(row.months);
-        const dateValid = isValidIsoDate(row.date);
-        const monthsValid = monthsValue !== null && monthsValue > 0;
-
-        return {
-          row,
-          monthsValue,
-          dateValid,
-          monthsValid,
-          periodLabel: rowPeriodLabel(row.date),
-        };
-      }),
-    [form.rows],
-  );
-
-  const totalMonths = rowPreviews.reduce(
-    (sum, preview) =>
-      preview.monthsValid && preview.monthsValue !== null
-        ? sum + preview.monthsValue
-        : sum,
-    0,
-  );
-  const liveEndDate =
-    rowPreviews.length > 0 && totalMonths > 0
-      ? rowPreviews
-          .filter(
-            (preview) =>
-              preview.dateValid &&
-              preview.monthsValid &&
-              preview.monthsValue !== null,
-          )
-          .map((preview) =>
-            addMonthsToIso(preview.row.date, preview.monthsValue ?? 0),
-          )
-          .sort()
-          .at(-1) ?? ""
-      : "";
-
   const liveUnits =
+    periodValid &&
     validLoad &&
-    validDays &&
-    validHours &&
-    validFactor &&
-    totalMonths > 0 &&
-    rowPreviews.every((preview) => preview.dateValid && preview.monthsValid)
+    validDaysPerMonth &&
+    validHoursPerDay &&
+    validFactor
       ? Math.round(
           (liveLoad as number) *
-            (liveDays as number) *
-            (liveHours as number) *
+            (liveDaysPerMonth as number) *
+            (liveHoursPerDay as number) *
             ((liveFactorPercent as number) / 100) *
-            totalMonths,
+            liveMonths,
         )
       : null;
 
@@ -573,10 +485,6 @@ export function EnforcementCalculator() {
     liveLoad !== null && Number.isFinite(liveLoad) && liveLoad >= 0
       ? liveLoad * FIXED_LOAD_FACTOR
       : null;
-
-  const invalidRowPreviews = rowPreviews.filter(
-    (preview) => !preview.dateValid || !preview.monthsValid,
-  );
 
   function clearCopyTimer() {
     if (copyTimer.current) {
@@ -610,36 +518,6 @@ export function EnforcementCalculator() {
     clearCalculatedState();
   }
 
-  function updateRow(id: string, field: RevisionField, value: string) {
-    setForm({
-      ...form,
-      rows: form.rows.map((row) =>
-        row.id === id ? { ...row, [field]: value } : row,
-      ),
-    });
-    clearCalculatedState();
-  }
-
-  function addRow() {
-    if (form.rows.length >= MAX_REVISION_ROWS) return;
-
-    setForm({
-      ...form,
-      rows: [...form.rows, emptyRow(`revision-${nextRowId.current++}`)],
-    });
-    clearCalculatedState();
-  }
-
-  function removeRow(id: string) {
-    if (form.rows.length <= 1) return;
-
-    setForm({
-      ...form,
-      rows: form.rows.filter((row) => row.id !== id),
-    });
-    clearCalculatedState();
-  }
-
   function handleCategoryChange(category: TariffKey) {
     setForm({
       ...form,
@@ -661,7 +539,6 @@ export function EnforcementCalculator() {
   }
 
   function handleReset() {
-    nextRowId.current = 2;
     hadDraft.current = false;
     setForm(INITIAL_FORM);
     writeConsumer(EMPTY_CONSUMER);
@@ -679,51 +556,33 @@ export function EnforcementCalculator() {
     event.preventDefault();
 
     const nextErrors: FormErrors = {};
-    const rowErrors: Record<string, string> = {};
-    const validRows: RevisionRowInput[] = [];
-
-    form.rows.forEach((row) => {
-      const monthsValue = parseNumber(row.months);
-      const dateValid = isValidIsoDate(row.date);
-      const monthsValid = monthsValue !== null && monthsValue > 0;
-
-      if (!dateValid && !monthsValid) {
-        rowErrors[row.id] = "Select a bill revision date and enter months greater than zero.";
-      } else if (!dateValid) {
-        rowErrors[row.id] = "Select a valid bill revision date.";
-      } else if (!monthsValid) {
-        rowErrors[row.id] = "Enter the bill revision time in months (greater than zero).";
-      } else {
-        validRows.push({
-          id: row.id,
-          date: row.date,
-          months: monthsValue as number,
-        });
-      }
-    });
-
-    if (Object.keys(rowErrors).length > 0) {
-      nextErrors.rowErrors = rowErrors;
-      nextErrors.rows =
-        "Fix the highlighted revision rows, or remove the rows that are not needed.";
-    }
-
+    const periodDays = billingDays(form.from, form.to);
     const load = parseNumber(form.load);
-    const days = parseNumber(form.days);
-    const hours = parseNumber(form.hours);
+    const daysPerMonth = parseNumber(form.daysPerMonth);
+    const hoursPerDay = parseNumber(form.hoursPerDay);
     const factorPercent = parseNumber(form.factorPercent);
     const fppcaPercent = parseNumber(form.fppcaPercent);
+
+    if (!form.from || !form.to) {
+      nextErrors.period = "Select both the from date and to date.";
+    } else if (periodDays === null) {
+      nextErrors.period = "Enter valid revision dates.";
+    } else if (periodDays <= 0) {
+      nextErrors.period = "The to date must be after the from date.";
+    }
 
     if (load === null || load <= 0) {
       nextErrors.load = "Enter a load greater than zero.";
     }
 
-    if (days === null || days <= 0 || days > 31) {
-      nextErrors.days = "Enter working days per month greater than zero and up to 31.";
+    if (daysPerMonth === null || daysPerMonth <= 0 || daysPerMonth > 31) {
+      nextErrors.daysPerMonth =
+        "Enter working days per month greater than zero and up to 31.";
     }
 
-    if (hours === null || hours <= 0 || hours > 24) {
-      nextErrors.hours = "Enter supply hours per day greater than zero and up to 24.";
+    if (hoursPerDay === null || hoursPerDay <= 0 || hoursPerDay > 24) {
+      nextErrors.hoursPerDay =
+        "Enter supply hours per day greater than zero and up to 24.";
     }
 
     if (factorPercent === null || factorPercent <= 0 || factorPercent > 100) {
@@ -738,10 +597,11 @@ export function EnforcementCalculator() {
 
     if (
       Object.keys(nextErrors).length > 0 ||
-      validRows.length === 0 ||
+      periodDays === null ||
+      periodDays <= 0 ||
       load === null ||
-      days === null ||
-      hours === null ||
+      daysPerMonth === null ||
+      hoursPerDay === null ||
       factorPercent === null ||
       fppcaPercent === null
     ) {
@@ -751,8 +611,8 @@ export function EnforcementCalculator() {
       reportRef.current = "";
       setStatus({
         tone: "error",
-        message: nextErrors.rows
-          ? "Check the highlighted revision rows and try again."
+        message: nextErrors.period
+          ? "Check the highlighted revision period and try again."
           : "Check the highlighted fields and try again.",
       });
       return;
@@ -761,18 +621,18 @@ export function EnforcementCalculator() {
     const calculated = calculateEnforcement({
       category: form.category,
       subtype: form.subtype,
+      from: form.from,
+      to: form.to,
       load,
-      daysPerMonth: days,
-      hoursPerDay: hours,
+      daysPerMonth,
+      hoursPerDay,
       factorPercent,
       fppcaPercent,
-      rows: validRows,
     });
 
     const effectiveEdRate =
       calculated.units > 0 ? calculated.ed / calculated.units : 0;
-    const revisionWord =
-      calculated.totalMonths === 1 ? "month" : "months";
+    const monthWord = calculated.totalMonths === 1 ? "month" : "months";
 
     const saveStatus = saveCalculation({
       category: calculated.category,
@@ -799,19 +659,12 @@ export function EnforcementCalculator() {
       segments: calculated.segments,
       enforcement: {
         load: calculated.load,
-        days: calculated.daysPerMonth,
-        hours: calculated.hoursPerDay,
+        daysPerMonth: calculated.daysPerMonth,
+        hoursPerDay: calculated.hoursPerDay,
         factorPercent: calculated.factorPercent,
         factor: calculated.factor,
         totalMonths: calculated.totalMonths,
         multiplier: calculated.multiplier,
-        rows: calculated.segments.map((segment) => ({
-          date: segment.date,
-          months: segment.months,
-          period: segment.period,
-          periodLabel: segment.label,
-          units: segment.units,
-        })),
         base: calculated.base,
       },
       note: `Enforcement (tariff × ${formatQuantity(
@@ -820,7 +673,9 @@ export function EnforcementCalculator() {
         calculated.daysPerMonth,
       )} days × ${formatQuantity(calculated.hoursPerDay)} hrs × ${formatQuantity(
         calculated.factorPercent,
-      )}% × ${formatQuantity(calculated.totalMonths)} ${revisionWord}`,
+      )}% × ${formatQuantity(calculated.totalMonths)} ${monthWord} (${formatQuantity(
+        calculated.days,
+      )} days)`,
     });
 
     const nextStatus: StatusState = {
@@ -829,7 +684,9 @@ export function EnforcementCalculator() {
         saveStatus === "unavailable"
           ? `Assessed ${formatQuantity(
               calculated.units,
-            )} ${calculated.unit}. To be charged ${formatCurrency(
+            )} ${calculated.unit} over ${formatQuantity(
+              calculated.days,
+            )} days. To be charged ${formatCurrency(
               calculated.base.total,
             )} × ${calculated.multiplier} = ${formatCurrency(
               calculated.total,
@@ -837,14 +694,18 @@ export function EnforcementCalculator() {
           : saveStatus === "duplicate"
             ? `Assessed ${formatQuantity(
                 calculated.units,
-              )} ${calculated.unit}. To be charged ${formatCurrency(
+              )} ${calculated.unit} over ${formatQuantity(
+                calculated.days,
+              )} days. To be charged ${formatCurrency(
                 calculated.base.total,
               )} × ${calculated.multiplier} = ${formatCurrency(
                 calculated.total,
               )}. This calculation is already in history.`
             : `Assessed ${formatQuantity(
                 calculated.units,
-              )} ${calculated.unit}. To be charged ${formatCurrency(
+              )} ${calculated.unit} over ${formatQuantity(
+                calculated.days,
+              )} days. To be charged ${formatCurrency(
                 calculated.base.total,
               )} × ${calculated.multiplier} = ${formatCurrency(
                 calculated.total,
@@ -894,28 +755,31 @@ export function EnforcementCalculator() {
       <Info size={14} strokeWidth={1.8} aria-hidden="true" />
     );
 
+  const previewMonths =
+    liveMonths > 0
+      ? `${formatQuantity(liveMonths)} ${
+          liveMonths === 1 ? "month" : "months"
+        }`
+      : "—";
+
   const previewFormula =
     liveUnits !== null
       ? `${formatQuantity(liveLoad as number)} ${loadUnit} × ${formatQuantity(
-          liveDays as number,
-        )} days × ${formatQuantity(liveHours as number)} hrs × ${formatQuantity(
+          liveDaysPerMonth as number,
+        )} days/month × ${formatQuantity(
+          liveHoursPerDay as number,
+        )} hrs/day × ${formatQuantity(
           liveFactorPercent as number,
-        )}% × ${formatQuantity(totalMonths)} ${
-          totalMonths === 1 ? "month" : "months"
-        } = ${formatQuantity(liveUnits)} ${shownUnit}`
-      : "Enter the load, days per month, hours per day, factor and at least one complete revision row.";
+        )}% × ${formatQuantity(liveMonths)} ${
+          liveMonths === 1 ? "month" : "months"
+        } (${formatQuantity(livePeriodDays as number)} days) = ${formatQuantity(
+          liveUnits,
+        )} ${shownUnit}`
+      : "Select the revision period and enter load, days, hours and factor to preview the assessed units.";
 
   const liveFactorReadout = validFactor
     ? formatQuantity((liveFactorPercent as number) / 100)
     : "—";
-
-  const validDateRows = rowPreviews.filter((preview) => preview.dateValid);
-  const liveRevisionDates =
-    validDateRows.length > 0 && liveEndDate
-      ? `${formatDate(
-          validDateRows.map((preview) => preview.row.date).sort()[0],
-        )} – ${formatDate(liveEndDate)}`
-      : "—";
 
   return (
     <div className="calc-grid">
@@ -925,140 +789,70 @@ export function EnforcementCalculator() {
             <span className="card-index">01</span>
             <div>
               <h2>Enforcement assessment inputs</h2>
-              <p className="card-sub">
-                Assessed units = load × days × hours × factor × months, then
-                tariff × {ENFORCEMENT_MULTIPLIER}.
-              </p>
             </div>
           </div>
         </div>
 
         <div className="card-body">
           <fieldset className="form-section">
-            <legend className="form-section-title">
-              Bill revision period
-            </legend>
-            <p className="form-section-note">
-              Enter each bill revision date and its revision time in months.
-              Every date selects the tariff period in force on that date; the
-              months across all rows are multiplied into the assessed units.
-            </p>
+            <legend className="sr-only">Revision period</legend>
 
-            <div className="table-wrap">
-              <table className="data-table reading-table revision-table">
-                <thead>
-                  <tr>
-                    <th scope="col">#</th>
-                    <th scope="col">Bill revision date</th>
-                    <th scope="col" className="num">
-                      Months
-                    </th>
-                    <th scope="col">Tariff period</th>
-                    <th scope="col">
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rowPreviews.map((preview, index) => {
-                    const { row } = preview;
-                    const rowError = errors.rowErrors?.[row.id];
+            <div className="period-grid">
+              <div className="field">
+                <label className="field-label" htmlFor="enforcement-from">
+                  From date
+                </label>
+                <input
+                  id="enforcement-from"
+                  className="control"
+                  type="date"
+                  value={form.from}
+                  onChange={(event) =>
+                    updateField("from", event.target.value)
+                  }
+                  aria-invalid={errors.period ? true : undefined}
+                  aria-describedby={
+                    errors.period ? "enforcement-period-error" : undefined
+                  }
+                />
+              </div>
 
-                    return (
-                      <tr key={row.id}>
-                        <td className="reading-index">{index + 1}</td>
-                        <td>
-                          <input
-                            className="control"
-                            type="date"
-                            value={row.date}
-                            onChange={(event) =>
-                              updateRow(row.id, "date", event.target.value)
-                            }
-                            aria-label={`Revision row ${index + 1} bill revision date`}
-                            aria-invalid={
-                              rowError && !preview.dateValid ? true : undefined
-                            }
-                          />
-                        </td>
-                        <td className="num">
-                          <input
-                            className="control control-num"
-                            type="number"
-                            min="0.01"
-                            step="0.01"
-                            inputMode="decimal"
-                            value={row.months}
-                            onChange={(event) =>
-                              updateRow(row.id, "months", event.target.value)
-                            }
-                            placeholder="Months"
-                            aria-label={`Revision row ${index + 1} months`}
-                            aria-invalid={
-                              rowError && !preview.monthsValid
-                                ? true
-                                : undefined
-                            }
-                          />
-                        </td>
-                        <td className="revision-period">
-                          {preview.periodLabel}
-                        </td>
-                        <td>
-                          <button
-                            className="reading-remove"
-                            type="button"
-                            onClick={() => removeRow(row.id)}
-                            disabled={form.rows.length <= 1}
-                            aria-label={`Remove revision row ${index + 1}`}
-                          >
-                            <Trash2
-                              size={14}
-                              strokeWidth={1.8}
-                              aria-hidden="true"
-                            />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <div className="field">
+                <label className="field-label" htmlFor="enforcement-to">
+                  To date
+                </label>
+                <input
+                  id="enforcement-to"
+                  className="control"
+                  type="date"
+                  value={form.to}
+                  onChange={(event) => updateField("to", event.target.value)}
+                  aria-invalid={errors.period ? true : undefined}
+                  aria-describedby={
+                    errors.period ? "enforcement-period-error" : undefined
+                  }
+                />
+              </div>
+
+              <div className="field">
+                <span className="field-label">Days</span>
+                <div
+                  className={`readout${!periodValid ? " is-empty" : ""}`}
+                >
+                  <strong>
+                    {periodValid
+                      ? formatQuantity(livePeriodDays as number)
+                      : "—"}
+                  </strong>
+                  <span className="readout-unit">days</span>
+                </div>
+              </div>
             </div>
 
-            <div className="reading-table-actions">
-              <button
-                className="btn btn-ghost btn-sm"
-                type="button"
-                onClick={addRow}
-                disabled={form.rows.length >= MAX_REVISION_ROWS}
-              >
-                <Plus size={14} strokeWidth={1.8} aria-hidden="true" />
-                Add revision row
-              </button>
-              <span className="reading-table-hint">
-                {form.rows.length} of {MAX_REVISION_ROWS} rows ·{" "}
-                {formatQuantity(totalMonths)}{" "}
-                {totalMonths === 1 ? "month" : "months"} total
-              </span>
-            </div>
-
-            {Object.entries(errors.rowErrors ?? {}).map(([rowId, message]) => {
-              const index = form.rows.findIndex((row) => row.id === rowId);
-              return (
-                <p className="field-error" key={rowId}>
-                  <CircleAlert size={12} strokeWidth={2} aria-hidden="true" />
-                  {index >= 0 ? `Row ${index + 1}: ` : ""}
-                  {message}
-                </p>
-              );
-            })}
-
-            {invalidRowPreviews.length > 0 && !errors.rowErrors ? (
-              <p className="form-section-note revision-hint">
-                {invalidRowPreviews.length} row
-                {invalidRowPreviews.length === 1 ? " needs" : "s need"} a bill
-                revision date and months before calculating.
+            {errors.period ? (
+              <p className="field-error" id="enforcement-period-error">
+                <CircleAlert size={12} strokeWidth={2} aria-hidden="true" />
+                {errors.period}
               </p>
             ) : null}
 
@@ -1083,14 +877,16 @@ export function EnforcementCalculator() {
 
               <div className="assessment-summary-meta">
                 <div>
-                  <span>Revision months</span>
+                  <span>Revision days</span>
                   <strong>
-                    {totalMonths > 0 ? formatQuantity(totalMonths) : "—"}
+                    {periodValid
+                      ? formatQuantity(livePeriodDays as number)
+                      : "—"}
                   </strong>
                 </div>
                 <div>
-                  <span>Revision rows</span>
-                  <strong>{form.rows.length}</strong>
+                  <span>Revision months</span>
+                  <strong>{previewMonths}</strong>
                 </div>
                 <div>
                   <span>Enforcement multiplier</span>
@@ -1107,8 +903,8 @@ export function EnforcementCalculator() {
             <p className="form-section-note">
               Enter the load, days per month, hours per day and demand factor.
               The assessed units are billed with the tariff in force for each
-              revision date, then EC, ED, MC, fixed charges and FPPCA are each
-              doubled.
+              part of the revision period, then EC, ED, MC, fixed charges and
+              FPPCA are each doubled.
             </p>
 
             <div className="field">
@@ -1216,25 +1012,30 @@ export function EnforcementCalculator() {
                     max="31"
                     step="0.01"
                     inputMode="decimal"
-                    value={form.days}
+                    value={form.daysPerMonth}
                     onChange={(event) =>
-                      updateField("days", event.target.value)
+                      updateField("daysPerMonth", event.target.value)
                     }
-                    aria-invalid={errors.days ? true : undefined}
+                    aria-invalid={errors.daysPerMonth ? true : undefined}
                     aria-describedby={
-                      errors.days ? "enforcement-days-error" : undefined
+                      errors.daysPerMonth
+                        ? "enforcement-daysPerMonth-error"
+                        : undefined
                     }
                   />
                   <span className="affix affix-suffix">days</span>
                 </div>
-                {errors.days ? (
-                  <p className="field-error" id="enforcement-days-error">
+                {errors.daysPerMonth ? (
+                  <p
+                    className="field-error"
+                    id="enforcement-daysPerMonth-error"
+                  >
                     <CircleAlert
                       size={12}
                       strokeWidth={2}
                       aria-hidden="true"
                     />
-                    {errors.days}
+                    {errors.daysPerMonth}
                   </p>
                 ) : (
                   <p className="form-section-note field-helper">
@@ -1257,25 +1058,30 @@ export function EnforcementCalculator() {
                     max="24"
                     step="0.01"
                     inputMode="decimal"
-                    value={form.hours}
+                    value={form.hoursPerDay}
                     onChange={(event) =>
-                      updateField("hours", event.target.value)
+                      updateField("hoursPerDay", event.target.value)
                     }
-                    aria-invalid={errors.hours ? true : undefined}
+                    aria-invalid={errors.hoursPerDay ? true : undefined}
                     aria-describedby={
-                      errors.hours ? "enforcement-hours-error" : undefined
+                      errors.hoursPerDay
+                        ? "enforcement-hoursPerDay-error"
+                        : undefined
                     }
                   />
                   <span className="affix affix-suffix">hrs</span>
                 </div>
-                {errors.hours ? (
-                  <p className="field-error" id="enforcement-hours-error">
+                {errors.hoursPerDay ? (
+                  <p
+                    className="field-error"
+                    id="enforcement-hoursPerDay-error"
+                  >
                     <CircleAlert
                       size={12}
                       strokeWidth={2}
                       aria-hidden="true"
                     />
-                    {errors.hours}
+                    {errors.hoursPerDay}
                   </p>
                 ) : (
                   <p className="form-section-note field-helper">
@@ -1404,9 +1210,11 @@ export function EnforcementCalculator() {
                   <span className="readout-unit">{unit}</span>
                 </div>
                 <p className="form-section-note field-helper">
-                  {liveRevisionDates !== "—"
-                    ? `Revision span: ${liveRevisionDates}`
-                    : "Add a bill revision date to select the tariff period."}
+                  {periodValid
+                    ? `Revision months: ${previewMonths} (${formatQuantity(
+                        livePeriodDays as number,
+                      )} days ÷ ${DAYS_PER_MONTH})`
+                    : "Select the revision period to derive revision months."}
                 </p>
               </div>
             </div>
@@ -1457,32 +1265,36 @@ export function EnforcementCalculator() {
               {hasEstimate
                 ? `${formatQuantity(estimate.units)} ${
                     estimate.unit
-                  } assessed · base tariff ${formatCurrency(
+                  } assessed over ${formatQuantity(
+                    estimate.days,
+                  )} days (${formatQuantity(
+                    estimate.totalMonths,
+                  )} months) · base ${formatCurrency(
                     estimate.base.total,
                   )} × ${estimate.multiplier} = ${formatCurrency(
                     estimate.total,
                   )}.`
-                : "Enter load, days, hours, factor and bill revision months to generate the enforcement bill."}
+                : "Enter the revision period, load, days, hours and factor to generate the enforcement bill."}
             </p>
 
             <div className="estimate-meta">
               <div>
-                <span>Months</span>
+                <span>Days</span>
                 <strong>
                   {hasEstimate
-                    ? formatQuantity(estimate.totalMonths)
-                    : totalMonths > 0
-                      ? formatQuantity(totalMonths)
+                    ? formatQuantity(estimate.days)
+                    : periodValid
+                      ? formatQuantity(livePeriodDays as number)
                       : "—"}
                 </strong>
               </div>
               <div>
-                <span>Assessed units</span>
+                <span>Revision months</span>
                 <strong>
                   {hasEstimate
-                    ? formatQuantity(estimate.units)
-                    : liveUnits !== null
-                      ? formatQuantity(liveUnits)
+                    ? formatQuantity(estimate.totalMonths)
+                    : liveMonths > 0
+                      ? formatQuantity(liveMonths)
                       : "—"}
                 </strong>
               </div>
@@ -1500,7 +1312,9 @@ export function EnforcementCalculator() {
                 {hasEstimate
                   ? `${formatQuantity(estimate.load)} ${loadUnit} × ${formatQuantity(
                       estimate.daysPerMonth,
-                    )} days × ${formatQuantity(estimate.hoursPerDay)} hrs × ${formatQuantity(
+                    )} days/month × ${formatQuantity(
+                      estimate.hoursPerDay,
+                    )} hrs/day × ${formatQuantity(
                       estimate.factorPercent,
                     )}% × ${formatQuantity(estimate.totalMonths)} ${
                       estimate.totalMonths === 1 ? "month" : "months"
@@ -1511,7 +1325,9 @@ export function EnforcementCalculator() {
                 {hasEstimate
                   ? `= ${formatQuantity(estimate.units)} ${
                       estimate.unit
-                    } assessed. EC, ED, MC, fixed charges and FPPCA are each doubled (× ${
+                    } assessed over ${formatQuantity(
+                      estimate.days,
+                    )} days. EC, ED, MC, fixed charges and FPPCA are each doubled (× ${
                       estimate.multiplier
                     }).`
                   : "The assessed units use load × days per month × hours per day × factor × revision months, then the tariff is doubled."}
@@ -1573,7 +1389,7 @@ export function EnforcementCalculator() {
                       ? `Base ${formatCurrency(
                           estimate.base.mc,
                         )} × ${estimate.multiplier}`
-                      : "Per unit by revision date"}
+                      : "Per unit by tariff period"}
                   </span>
                 </div>
                 <span
@@ -1673,6 +1489,19 @@ export function EnforcementCalculator() {
           {hasEstimate ? (
             <div className="print-only print-parameters">
               <div>
+                <span>Revision period</span>
+                <strong>
+                  {formatDate(estimate.from)} – {formatDate(estimate.to)}
+                </strong>
+              </div>
+              <div>
+                <span>Revision days / months</span>
+                <strong>
+                  {formatQuantity(estimate.days)} days ·{" "}
+                  {formatQuantity(estimate.totalMonths)} months
+                </strong>
+              </div>
+              <div>
                 <span>Load (L)</span>
                 <strong>
                   {formatQuantity(estimate.load)} {loadUnit}
@@ -1694,10 +1523,6 @@ export function EnforcementCalculator() {
                 </strong>
               </div>
               <div>
-                <span>Revision months</span>
-                <strong>{formatQuantity(estimate.totalMonths)}</strong>
-              </div>
-              <div>
                 <span>Assessed units</span>
                 <strong>
                   {formatQuantity(estimate.units)} {estimate.unit}
@@ -1708,13 +1533,6 @@ export function EnforcementCalculator() {
                 <strong>
                   {estimate.category} ·{" "}
                   {getSubtypeLabel(estimate.category, estimate.subtype)}
-                </strong>
-              </div>
-              <div>
-                <span>Enforcement</span>
-                <strong>
-                  Base {formatCurrency(estimate.base.total)} ×{" "}
-                  {estimate.multiplier}
                 </strong>
               </div>
             </div>
@@ -1745,11 +1563,15 @@ export function EnforcementCalculator() {
                 <thead>
                   <tr>
                     <th scope="col">#</th>
-                    <th scope="col">Bill revision date</th>
+                    <th scope="col">Tariff period</th>
+                    <th scope="col">From</th>
+                    <th scope="col">To</th>
+                    <th scope="col" className="num">
+                      Days
+                    </th>
                     <th scope="col" className="num">
                       Months
                     </th>
-                    <th scope="col">Tariff period</th>
                     <th scope="col" className="num">
                       Units
                     </th>
@@ -1765,11 +1587,13 @@ export function EnforcementCalculator() {
                   {estimate.segments.map((segment, index) => (
                     <tr key={segment.id}>
                       <td className="reading-index">{index + 1}</td>
-                      <td>{formatDate(segment.date)}</td>
+                      <td>{segment.label}</td>
+                      <td>{formatDate(segment.from)}</td>
+                      <td>{formatDate(segment.to)}</td>
+                      <td className="num">{formatQuantity(segment.days)}</td>
                       <td className="num">
                         {formatQuantity(segment.months)}
                       </td>
-                      <td>{segment.label}</td>
                       <td className="num">
                         {formatQuantity(segment.units)} {estimate.unit}
                       </td>
@@ -1808,6 +1632,10 @@ export function EnforcementCalculator() {
                 </strong>
               </div>
               <div>
+                <span>Revision days</span>
+                <strong>{formatQuantity(estimate.days)}</strong>
+              </div>
+              <div>
                 <span>Revision months</span>
                 <strong>{formatQuantity(estimate.totalMonths)}</strong>
               </div>
@@ -1822,30 +1650,27 @@ export function EnforcementCalculator() {
                 <strong>{formatCurrency(estimate.base.total)}</strong>
               </div>
               <div>
-                <span>Enforcement multiplier</span>
-                <strong>× {estimate.multiplier}</strong>
-              </div>
-              <div>
-                <span>Total to be charged</span>
+                <span>Total to be charged (× {estimate.multiplier})</span>
                 <strong>{formatCurrency(estimate.total)}</strong>
               </div>
             </div>
 
             <p className="assessment-footnote">
               Assessed units = load × days per month × hours per day × demand
-              factor × total revision months. Each revision row is billed with
-              the tariff period of its bill revision date; its slab limits and
-              fixed charges are applied for that row&apos;s months. Energy
-              charges, electricity duty, MC, fixed charges and FPPCA are then
-              doubled. Per-row amounts exclude FPPCA, which is calculated on
-              total base energy + fixed charges.
+              factor × revision months. Revision months are the revision days ÷{" "}
+              {DAYS_PER_MONTH}. The period is split at tariff-period cut-offs;
+              each part is billed with the tariff in force on its dates, and
+              slab limits and fixed charges are applied for that part&apos;s
+              months. Energy charges, electricity duty, MC, fixed charges and
+              FPPCA are then doubled. Segment amounts exclude FPPCA, which is
+              calculated on total base energy + fixed charges.
             </p>
           </div>
         ) : (
           <div className="card-body">
             <p className="assessment-placeholder">
-              Complete the calculation to see the row-wise units, tariff period
-              and base-versus-enforcement amounts.
+              Complete the calculation to see the tariff-period units and
+              base-versus-enforcement amounts.
             </p>
           </div>
         )}

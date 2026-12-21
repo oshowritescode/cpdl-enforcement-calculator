@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { IdCard } from "lucide-react";
 import {
-  CONSUMER_UPDATED_EVENT,
   DIVISIONS,
   EMPTY_CONSUMER,
   PREMISES_TYPES,
@@ -13,49 +12,12 @@ import {
   type ConsumerDetails,
 } from "@/lib/consumer";
 import { TARIFF_GROUPS } from "@/lib/tariff";
-import { readHistory, HISTORY_UPDATED_EVENT } from "@/lib/history";
-import { readLedger, LEDGER_UPDATED_EVENT } from "@/lib/ledger";
-import { buildNetSummary } from "@/lib/net";
-import {
-  formatCurrency,
-  formatNetAmountWithDirection,
-  formatQuantity,
-} from "@/lib/format";
 
 export function ConsumerDetailsCard() {
   const [details, setDetails] = useState<ConsumerDetails>(EMPTY_CONSUMER);
-  const [ready, setReady] = useState(false);
-  const [credit, setCredit] = useState<{ units: number; amount: number }>({
-    units: 0,
-    amount: 0,
-  });
 
   useEffect(() => {
     setDetails(readConsumer());
-    setReady(true);
-
-    function refreshCredit() {
-      const latest = readHistory()[0] ?? null;
-      const net = buildNetSummary(latest, readLedger());
-      setCredit({ units: net.net.units, amount: net.netTotal });
-    }
-
-    function refreshConsumer() {
-      setDetails(readConsumer());
-    }
-
-    refreshCredit();
-    window.addEventListener("storage", refreshCredit);
-    window.addEventListener(HISTORY_UPDATED_EVENT, refreshCredit);
-    window.addEventListener(LEDGER_UPDATED_EVENT, refreshCredit);
-    window.addEventListener(CONSUMER_UPDATED_EVENT, refreshConsumer);
-
-    return () => {
-      window.removeEventListener("storage", refreshCredit);
-      window.removeEventListener(HISTORY_UPDATED_EVENT, refreshCredit);
-      window.removeEventListener(LEDGER_UPDATED_EVENT, refreshCredit);
-      window.removeEventListener(CONSUMER_UPDATED_EVENT, refreshConsumer);
-    };
   }, []);
 
   function update(field: keyof ConsumerDetails, value: string) {
@@ -272,59 +234,6 @@ export function ConsumerDetailsCard() {
               </option>
             ))}
           </select>
-        </div>
-
-        <div className="field">
-          <label className="field-label" htmlFor="consumer-balance">
-            Current balance as per FPL9
-          </label>
-          <div className="input-group">
-            <input
-              id="consumer-balance"
-              className="control control-prefix"
-              type="number"
-              step="0.01"
-              inputMode="decimal"
-              value={details.currentBalance}
-              onChange={(event) => update("currentBalance", event.target.value)}
-              placeholder="Enter current balance"
-            />
-            <span className="affix affix-prefix" aria-hidden="true">
-              ₹
-            </span>
-          </div>
-        </div>
-
-        <div className="field">
-          <label className="field-label" htmlFor="consumer-net-payable">
-            Net payable after adjustment
-          </label>
-          <input
-            id="consumer-net-payable"
-            className="control"
-            type="number"
-            step="0.01"
-            inputMode="decimal"
-            value={details.netPayable}
-            onChange={(event) => update("netPayable", event.target.value)}
-            placeholder="Enter net payable"
-          />
-        </div>
-
-        <div className="field">
-          <span className="field-label">Net units</span>
-          <div className={`readout${ready ? "" : " is-empty"}`}>
-            <strong>{formatQuantity(credit.units)}</strong>
-            <span className="readout-unit">units</span>
-          </div>
-        </div>
-
-        <div className="field">
-          <span className="field-label">Net amount</span>
-          <div className={`readout${ready ? "" : " is-empty"}`}>
-            <strong>{formatNetAmountWithDirection(credit.amount)}</strong>
-            <span className="readout-unit">INR</span>
-          </div>
         </div>
       </div>
     </section>

@@ -19,6 +19,7 @@ import {
   type HistoryEntry,
 } from "@/lib/history";
 import { TARIFFS, getLoadLabel, getLoadUnit } from "@/lib/tariff";
+import { DAYS_PER_MONTH } from "@/lib/enforcement";
 import {
   EMPTY_CONSUMER,
   readConsumer,
@@ -85,6 +86,10 @@ function HistoryCard({
               <p className="history-note">{entry.note}</p>
             ) : null}
             <p className="history-meta">
+              <span>{formatQuantity(entry.days)} days</span>
+              <span className="history-meta-separator" aria-hidden="true">
+                ·
+              </span>
               <span>
                 {formatQuantity(enforcement.totalMonths)}{" "}
                 {enforcement.totalMonths === 1 ? "month" : "months"}
@@ -145,12 +150,13 @@ function HistoryCard({
           <div className="history-details-body">
             <div className="net-formula">
               {formatQuantity(enforcement.load)} {loadUnit} ×{" "}
-              {formatQuantity(enforcement.days)} days/month ×{" "}
-              {formatQuantity(enforcement.hours)} hrs/day ×{" "}
+              {formatQuantity(enforcement.daysPerMonth)} days/month ×{" "}
+              {formatQuantity(enforcement.hoursPerDay)} hrs/day ×{" "}
               {formatQuantity(enforcement.factor)} (
               {formatQuantity(enforcement.factorPercent)}%) ×{" "}
               {formatQuantity(enforcement.totalMonths)}{" "}
-              {enforcement.totalMonths === 1 ? "month" : "months"} ={" "}
+              {enforcement.totalMonths === 1 ? "month" : "months"} (
+              {formatQuantity(entry.days)} days ÷ {DAYS_PER_MONTH}) ={" "}
               <strong>
                 {formatQuantity(entry.units)} {entry.unit}
               </strong>
@@ -165,11 +171,11 @@ function HistoryCard({
               </div>
               <div>
                 <dt>Days per month (D)</dt>
-                <dd>{formatQuantity(enforcement.days)}</dd>
+                <dd>{formatQuantity(enforcement.daysPerMonth)}</dd>
               </div>
               <div>
                 <dt>Hours per day (H)</dt>
-                <dd>{formatQuantity(enforcement.hours)}</dd>
+                <dd>{formatQuantity(enforcement.hoursPerDay)}</dd>
               </div>
               <div>
                 <dt>Demand factor (F)</dt>
@@ -179,8 +185,15 @@ function HistoryCard({
                 </dd>
               </div>
               <div>
+                <dt>Revision days</dt>
+                <dd>{formatQuantity(entry.days)}</dd>
+              </div>
+              <div>
                 <dt>Revision months</dt>
-                <dd>{formatQuantity(enforcement.totalMonths)}</dd>
+                <dd>
+                  {formatQuantity(enforcement.totalMonths)} ({formatQuantity(entry.days)}{" "}
+                  ÷ {DAYS_PER_MONTH})
+                </dd>
               </div>
               <div>
                 <dt>Enforcement multiplier</dt>
@@ -226,11 +239,19 @@ function HistoryCard({
                     <div className="history-period-head">
                       <strong>{segment.label}</strong>
                       <span>
-                        {formatDate(segment.date)} · {formatQuantity(segment.months)}{" "}
-                        {segment.months === 1 ? "month" : "months"}
+                        {formatDate(segment.from)} – {formatDate(segment.to)} ·{" "}
+                        {formatQuantity(segment.days)} days
                       </span>
                     </div>
                     <dl className="history-period-meta">
+                      <div>
+                        <dt>Days</dt>
+                        <dd>{formatQuantity(segment.days)}</dd>
+                      </div>
+                      <div>
+                        <dt>Months</dt>
+                        <dd>{formatQuantity(segment.months)}</dd>
+                      </div>
                       <div>
                         <dt>Units</dt>
                         <dd>

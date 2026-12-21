@@ -6,7 +6,7 @@ import { EnforcementCalculator } from "@/components/enforcement-calculator";
 export const metadata: Metadata = {
   title: "To be charged",
   description:
-    "Prepare an enforcement estimate using load, days, hours, factor and bill revision months, with the applicable tariff doubled.",
+    "Prepare an enforcement estimate using a revision period, load, days, hours and factor, with the applicable tariff doubled.",
 };
 
 export default function ToBeChargedPage() {
@@ -15,7 +15,7 @@ export default function ToBeChargedPage() {
       <PageHeader
         section="Enforcement billing · 01"
         title="To be charged"
-        description="Enter consumer credentials, load, days, hours, factor and bill revision months. Assessed units are billed with the applicable tariff period, then EC, ED, MC, fixed charges and FPPCA are doubled."
+        description="Enter consumer credentials, the revision period and load, days, hours and factor. Assessed units are billed with the applicable tariff period, then EC, ED, MC, fixed charges and FPPCA are doubled."
         facts={[
           { label: "Method", value: "L × D × H × F × months" },
           { label: "Enforcement", value: "Tariff × 2" },

@@ -8,10 +8,11 @@ not modified.
 ## Working areas
 
 - **To be charged** — consumer credentials plus the enforcement LDHF calculator.
-  Enter load, days per month, hours per day, demand factor and one or more bill
-  revision rows (date + months). The assessed units are billed with the tariff
-  in force on each revision date, then EC, ED, MC, fixed charges and FPPCA are
-  each doubled.
+  Enter the revision period as From date and To date (Days is calculated), then
+  enter load, days per month, hours per day and demand factor. Revision months
+  are the revision days ÷ 30. The assessed units are billed with the tariff in
+  force for each part of the revision period, then EC, ED, MC, fixed charges and
+  FPPCA are each doubled.
 - **Already charged** — the same live charge entry sheet as the Sundry Portal.
 - **Net summary** — compares the latest enforcement calculation with the
   already-charged entries, charge head by charge head, and prints an A4 portrait
@@ -37,12 +38,16 @@ Assessed units = Load (L) × Days per month (D) × Hours per day (H)
 - **Hours per day (H)** is supply hours per day, e.g. 8, 12, 20 or 24.
 - **Demand factor (F)** is entered as a percentage. `40` means 40% and is used as
   `0.40` in the formula. The UI shows the effective factor beside the result.
-- **Bill revision rows** each have a date and a number of months. The date picks
-  the tariff period (`old`, `2025-26`, `2026-27`) and therefore the tariff
-  schedule, ED and MC rates for that row.
-- Total assessed units are rounded to whole units and allocated across rows in
-  proportion to each row's months.
-- Slab thresholds are multiplied by the row's months. Fixed charges are
+- **Revision period:** enter From date and To date. Days is calculated as
+  `to date − from date` (the from date is excluded), and revision months are
+  `days ÷ 30`. For example, 20-06-2026 to 14-08-2026 gives 55 days and
+  1.83 revision months.
+- The revision period is split at tariff-period cut-offs, so each part is
+  billed with the schedule (`old`, `2025-26`, `2026-27`), ED rate and MC rate
+  in force on that part's dates.
+- Total assessed units are rounded to whole units and allocated across tariff
+  segments in proportion to their days.
+- Slab thresholds are multiplied by the segment's months. Fixed charges are
   `tariff fixed rate × fixed load × months`, with the existing rule: full load
   for the old tariff, 85% of load from the 2025–26 tariff onward, and one
   connection for connection-based tariffs.
@@ -52,13 +57,14 @@ Assessed units = Load (L) × Days per month (D) × Hours per day (H)
   the net summary and history.
 
 All tariff rates, ED/MC rates, slab tables and tariff periods come from
-`lib/tariff.ts`; the enforcement formula and row-wise engine live in
+`lib/tariff.ts`; the enforcement formula and period engine live in
 `lib/enforcement.ts`.
 
-The consumer credentials card is kept unchanged from the Sundry Portal as
-requested. The old **Multiplying factor (MF)** field in that card is not used by
-the enforcement formula; use the **Demand factor (F)** field in the calculator
-instead.
+The consumer credentials card keeps the same identification fields as the
+Sundry Portal. Current balance, net payable, net units and net amount have been
+removed from that card. The **Multiplying factor (MF)** field in the card is not
+used by the enforcement formula; use the **Demand factor (F)** field in the
+calculator instead.
 
 ## Run locally
 
@@ -101,7 +107,7 @@ components/
   page-header.tsx
 lib/
   tariff.ts          Tariff periods, schedule, billing rules and rates
-  enforcement.ts     LDHF formula, revision rows and × 2 engine
+  enforcement.ts     LDHF formula, revision period and × 2 engine
   ledger.ts          Charged-entry storage, totals and validation
   consumer.ts        Consumer credential storage
   net.ts             Charge-head-wise net comparison
@@ -113,9 +119,9 @@ lib/
 
 - `cpdl-consumer-details-v1`
 - `cpdl-charged-ledger-v1`
-- `cpdl-enforcement-calculation-history-v1`
-- `cpdl-enforcement-draft-v1`
-- `cpdl-enforcement-result-v1`
+- `cpdl-enforcement-calculation-history-v2`
+- `cpdl-enforcement-draft-v2`
+- `cpdl-enforcement-result-v2`
 - `cpdl-theme`
 
 ## Deploy as a separate project

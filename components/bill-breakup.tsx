@@ -28,7 +28,7 @@ export function BillBreakup({ estimate }: BillBreakupProps) {
           <div>
             <h2>Energy charge breakup</h2>
             <p className="card-sub">
-              Base tariff by bill revision row, then the enforcement multiplier
+              Base tariff by tariff period, then the enforcement multiplier
               applied to every charge head.
             </p>
           </div>
@@ -36,7 +36,7 @@ export function BillBreakup({ estimate }: BillBreakupProps) {
         {estimate ? (
           <span className="card-tag">
             {estimate.category} · {estimate.unit} · {estimate.segments.length}{" "}
-            {estimate.segments.length === 1 ? "row" : "rows"}
+            {estimate.segments.length === 1 ? "period" : "periods"}
           </span>
         ) : null}
       </div>
@@ -49,13 +49,14 @@ export function BillBreakup({ estimate }: BillBreakupProps) {
                 <div className="period-card-head">
                   <h3>{segment.label}</h3>
                   <span>
-                    {formatDate(segment.date)} · {formatQuantity(segment.months)}{" "}
-                    {segment.months === 1 ? "month" : "months"}
+                    {formatDate(segment.from)} – {formatDate(segment.to)}
                   </span>
                 </div>
                 <p className="period-card-meta">
-                  {formatQuantity(segment.units)} {estimate.unit} allocated ·
-                  base tariff applied on the bill revision date
+                  {segment.days} billing days ·{" "}
+                  {formatQuantity(segment.months)}{" "}
+                  {segment.months === 1 ? "month" : "months"} ·{" "}
+                  {formatQuantity(segment.units)} {estimate.unit} allocated
                 </p>
                 <div className="table-wrap">
                   <table className="data-table period-table">

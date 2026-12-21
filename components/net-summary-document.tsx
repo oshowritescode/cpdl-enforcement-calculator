@@ -7,6 +7,7 @@ import {
   type LedgerEntry,
 } from "@/lib/ledger";
 import { buildNetSummary, NET_ROWS } from "@/lib/net";
+import { DAYS_PER_MONTH } from "@/lib/enforcement";
 import {
   amountInWords,
   formatCurrency,
@@ -26,14 +27,6 @@ import {
 function valueOrDash(value: string): string {
   const trimmed = value.trim();
   return trimmed === "" ? "—" : trimmed;
-}
-
-function formatMoneyValue(value: string): string {
-  const trimmed = value.trim();
-  if (trimmed === "") return "—";
-
-  const numeric = Number(trimmed.replace(/,/g, ""));
-  return Number.isFinite(numeric) ? formatCurrency(numeric) : `₹${trimmed}`;
 }
 
 function enforcementLabel(multiplier: number): string {
@@ -58,8 +51,6 @@ export function displayConsumer(
     load,
     division: valueOrDash(consumer.division),
     subDivision: valueOrDash(consumer.subDivision),
-    currentBalance: valueOrDash(consumer.currentBalance),
-    netPayable: valueOrDash(consumer.netPayable),
     premisesType: valueOrDash(consumer.premisesType),
     rateCategory: valueOrDash(consumer.rateCategory),
     meterNumber: valueOrDash(consumer.meterNumber),
@@ -145,12 +136,6 @@ export function NetSummaryDocument({
                 <td>{details.division}</td>
                 <th scope="row">Sub division</th>
                 <td>{details.subDivision}</td>
-              </tr>
-              <tr>
-                <th scope="row">Current balance as per FPL9</th>
-                <td>{formatMoneyValue(details.currentBalance)}</td>
-                <th scope="row">Net payable after adjustment</th>
-                <td>{details.netPayable}</td>
               </tr>
               <tr>
                 <th scope="row">Net units</th>
@@ -248,10 +233,14 @@ export function NetSummaryDocument({
                   </dd>
                 </div>
                 <div>
-                  <dt>Revision dates</dt>
+                  <dt>Revision period</dt>
                   <dd>
                     {formatDate(latest.from)} – {formatDate(latest.to)}
                   </dd>
+                </div>
+                <div>
+                  <dt>Revision days</dt>
+                  <dd>{formatQuantity(latest.days)}</dd>
                 </div>
                 <div>
                   <dt>Revision months</dt>
@@ -265,11 +254,11 @@ export function NetSummaryDocument({
                 </div>
                 <div>
                   <dt>Days per month (D)</dt>
-                  <dd>{formatQuantity(enforcement.days)}</dd>
+                  <dd>{formatQuantity(enforcement.daysPerMonth)}</dd>
                 </div>
                 <div>
                   <dt>Hours per day (H)</dt>
-                  <dd>{formatQuantity(enforcement.hours)}</dd>
+                  <dd>{formatQuantity(enforcement.hoursPerDay)}</dd>
                 </div>
                 <div>
                   <dt>Factor (F)</dt>
@@ -403,14 +392,21 @@ export function NetSummaryDocument({
             <h3>3. Enforcement assessment</h3>
             <dl className="net-params">
               <div>
-                <dt>Assessment period</dt>
+                <dt>Revision period</dt>
                 <dd>
                   {formatFullDate(latest.from)} – {formatFullDate(latest.to)}
                 </dd>
               </div>
               <div>
+                <dt>Revision days</dt>
+                <dd>{formatQuantity(latest.days)}</dd>
+              </div>
+              <div>
                 <dt>Revision months</dt>
-                <dd>{formatQuantity(enforcement.totalMonths)}</dd>
+                <dd>
+                  {formatQuantity(enforcement.totalMonths)} (
+                  {formatQuantity(latest.days)} days ÷ {DAYS_PER_MONTH})
+                </dd>
               </div>
               <div>
                 <dt>Load (L)</dt>
@@ -420,11 +416,11 @@ export function NetSummaryDocument({
               </div>
               <div>
                 <dt>Days per month (D)</dt>
-                <dd>{formatQuantity(enforcement.days)}</dd>
+                <dd>{formatQuantity(enforcement.daysPerMonth)}</dd>
               </div>
               <div>
                 <dt>Hours per day (H)</dt>
-                <dd>{formatQuantity(enforcement.hours)}</dd>
+                <dd>{formatQuantity(enforcement.hoursPerDay)}</dd>
               </div>
               <div>
                 <dt>Demand factor (F)</dt>
@@ -455,11 +451,13 @@ export function NetSummaryDocument({
 
             <div className="net-formula">
               {formatQuantity(enforcement.load)} {loadUnit} ×{" "}
-              {formatQuantity(enforcement.days)} days/month ×{" "}
-              {formatQuantity(enforcement.hours)} hrs/day ×{" "}
-              {formatQuantity(enforcement.factor)} ({formatQuantity(enforcement.factorPercent)}%) ×{" "}
+              {formatQuantity(enforcement.daysPerMonth)} days/month ×{" "}
+              {formatQuantity(enforcement.hoursPerDay)} hrs/day ×{" "}
+              {formatQuantity(enforcement.factor)} (
+              {formatQuantity(enforcement.factorPercent)}%) ×{" "}
               {formatQuantity(enforcement.totalMonths)}{" "}
-              {enforcement.totalMonths === 1 ? "month" : "months"} ={" "}
+              {enforcement.totalMonths === 1 ? "month" : "months"} (
+              {formatQuantity(latest.days)} days ÷ {DAYS_PER_MONTH}) ={" "}
               <strong>
                 {formatQuantity(latest.units)} {latest.unit}
               </strong>
@@ -471,25 +469,17 @@ export function NetSummaryDocument({
                   <thead>
                     <tr>
                       <th scope="col">#</th>
-                      <th scope="col">Bill revision date</th>
+                      <th scope="col">Tariff period</th>
+                      <th scope="col">From</th>
+                      <th scope="col">To</th>
+                      <th scope="col" className="num">
+                        Days
+                      </th>
                       <th scope="col" className="num">
                         Months
                       </th>
-                      <th scope="col">Tariff period</th>
                       <th scope="col" className="num">
                         Units
-                      </th>
-                      <th scope="col" className="num">
-                        Energy
-                      </th>
-                      <th scope="col" className="num">
-                        ED
-                      </th>
-                      <th scope="col" className="num">
-                        MC
-                      </th>
-                      <th scope="col" className="num">
-                        Fixed
                       </th>
                       <th scope="col" className="num">
                         Base total
@@ -500,21 +490,17 @@ export function NetSummaryDocument({
                     {latest.segments.map((segment, index) => (
                       <tr key={segment.id}>
                         <td>{index + 1}</td>
-                        <td>{formatDate(segment.date)}</td>
+                        <td>{segment.label}</td>
+                        <td>{formatDate(segment.from)}</td>
+                        <td>{formatDate(segment.to)}</td>
+                        <td className="num">
+                          {formatQuantity(segment.days)}
+                        </td>
                         <td className="num">
                           {formatQuantity(segment.months)}
                         </td>
-                        <td>{segment.label}</td>
                         <td className="num">
                           {formatQuantity(segment.units)}
-                        </td>
-                        <td className="num">
-                          {formatCurrency(segment.energy)}
-                        </td>
-                        <td className="num">{formatCurrency(segment.ed)}</td>
-                        <td className="num">{formatCurrency(segment.mc)}</td>
-                        <td className="num">
-                          {formatCurrency(segment.fixed)}
                         </td>
                         <td className="num">
                           {formatCurrency(segment.total)}
@@ -526,19 +512,13 @@ export function NetSummaryDocument({
                     <tr>
                       <td colSpan={4}>Base tariff totals</td>
                       <td className="num">
+                        {formatQuantity(latest.days)}
+                      </td>
+                      <td className="num">
+                        {formatQuantity(enforcement.totalMonths)}
+                      </td>
+                      <td className="num">
                         {formatQuantity(latest.units)}
-                      </td>
-                      <td className="num">
-                        {formatCurrency(enforcement.base.energy)}
-                      </td>
-                      <td className="num">
-                        {formatCurrency(enforcement.base.ed)}
-                      </td>
-                      <td className="num">
-                        {formatCurrency(enforcement.base.mc)}
-                      </td>
-                      <td className="num">
-                        {formatCurrency(enforcement.base.fixed)}
                       </td>
                       <td className="num">
                         {formatCurrency(
@@ -580,9 +560,10 @@ export function NetSummaryDocument({
             </div>
 
             <p className="net-empty">
-              The tariff period for each revision row is selected from its bill
-              revision date. Slab limits and fixed charges are applied for the
-              revision months entered on that row.
+              The revision period is split at tariff-period cut-offs. Each part
+              is billed with the tariff in force on its dates; slab limits and
+              fixed charges are applied for that part&apos;s months (days ÷{" "}
+              {DAYS_PER_MONTH}).
             </p>
           </section>
         ) : null}
