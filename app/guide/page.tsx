@@ -10,10 +10,7 @@ import {
   Table2,
 } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
-import {
-  FIXED_LOAD_FACTOR,
-  TARIFF_PERIODS,
-} from "@/lib/tariff";
+import { TARIFF_PERIODS } from "@/lib/tariff";
 
 export const metadata: Metadata = {
   title: "Guide",
@@ -234,10 +231,9 @@ export default function GuidePage() {
                 per unit from 01-04-2026.
               </li>
               <li>
-                <strong>Fixed charges</strong> use the tariff fixed rate × load ×
-                85% calculated load ({FIXED_LOAD_FACTOR * 100}%) from the
-                2025–26 tariff onward. The old tariff uses the full load. A
-                connection-based tariff uses one connection.
+                <strong>Fixed charges</strong> use the tariff fixed rate × full
+                load (100%) × months. A connection-based tariff uses one
+                connection.
               </li>
               <li>
                 <strong>FPPCA</strong> is the entered percentage of base energy

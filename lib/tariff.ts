@@ -52,7 +52,7 @@ export const FIXED_CHARGE_MONTH = 365 / 12;
 export const ENERGY_SLAB_MONTH = 30;
 export const MC_RATE_BEFORE_APR_2026 = 0.12;
 export const MC_RATE_FROM_APR_2026 = 0.16;
-export const FIXED_LOAD_FACTOR = 0.85;
+export const FIXED_LOAD_FACTOR = 1;
 export const ED_RATE_BEFORE_APR_2026 = 0.09;
 export const ED_RATE_FROM_APR_2026 = 0.09;
 export const ED_RATE_LTDS_II = 0.09;
@@ -448,6 +448,7 @@ export function calculateBill(category: TariffKey, inputs: BillInputs): BillResu
   const fixedDays = days > 0 ? days : 0;
   const months = fixedDays / FIXED_CHARGE_MONTH;
   const calculatedLoad = load * FIXED_LOAD_FACTOR;
+  const fullLoad = load;
   const periodDates = segmentBillingPeriods(from, to);
   const unit = getConsumptionUnit(TARIFFS[category]);
 
@@ -496,9 +497,8 @@ export function calculateBill(category: TariffKey, inputs: BillInputs): BillResu
     const ed = edRate * segmentUnits;
     const mcRate = mcRateFor(segment.start);
     const mc = mcRate * segmentUnits;
-    const isOldTariff = segment.start < "2025-11-01";
     const segmentFixedDays = days > 0 ? (segment.days / days) * fixedDays : 0;
-    const fixedLoad = config.fixedBasis === "connection" ? 1 : isOldTariff ? load : calculatedLoad;
+    const fixedLoad = config.fixedBasis === "connection" ? 1 : fullLoad;
     const fixed = config.fixed * fixedLoad * (segmentFixedDays / FIXED_CHARGE_MONTH);
 
     return {
@@ -520,9 +520,7 @@ export function calculateBill(category: TariffKey, inputs: BillInputs): BillResu
       fixedLoadLabel:
         config.fixedBasis === "connection"
           ? "Connection-based"
-          : isOldTariff
-            ? "Full sanctioned load"
-            : "Sanctioned load × 0.85",
+          : "Full sanctioned load (100%)",
       fixed,
       total: energy + ed + mc + fixed,
     };

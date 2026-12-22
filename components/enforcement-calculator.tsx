@@ -15,7 +15,6 @@ import {
   RotateCcw,
 } from "lucide-react";
 import {
-  FIXED_LOAD_FACTOR,
   TARIFFS,
   TARIFF_GROUPS,
   billingDays,
@@ -190,6 +189,9 @@ function isStoredResult(value: unknown): value is StoredResult {
     isTariffKey(estimate.category) &&
     typeof estimate.total === "number" &&
     typeof estimate.units === "number" &&
+    typeof estimate.load === "number" &&
+    typeof estimate.calculatedLoad === "number" &&
+    estimate.calculatedLoad === estimate.load &&
     typeof estimate.totalMonths === "number" &&
     typeof estimate.from === "string" &&
     typeof estimate.to === "string" &&
@@ -484,7 +486,7 @@ export function EnforcementCalculator() {
 
   const visibleCalculatedLoad =
     liveLoad !== null && Number.isFinite(liveLoad) && liveLoad >= 0
-      ? liveLoad * FIXED_LOAD_FACTOR
+      ? liveLoad
       : null;
 
   function clearCopyTimer() {
@@ -1178,7 +1180,7 @@ export function EnforcementCalculator() {
 
               <div className="field">
                 <span className="field-label">
-                  Calculated load ({FIXED_LOAD_FACTOR * 100}%)
+                  Fixed-charge load (100%)
                 </span>
                 <div
                   className={`readout${

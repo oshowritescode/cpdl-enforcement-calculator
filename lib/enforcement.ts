@@ -1,5 +1,4 @@
 import {
-  FIXED_LOAD_FACTOR,
   TARIFFS,
   billingDays,
   edRateFor,
@@ -200,7 +199,7 @@ function emptyResult(input: EnforcementInput): EnforcementResult {
     subtype,
     unit,
     load: input.load,
-    calculatedLoad: input.load * FIXED_LOAD_FACTOR,
+    calculatedLoad: input.load,
     daysPerMonth: input.daysPerMonth,
     hoursPerDay: input.hoursPerDay,
     factorPercent: input.factorPercent,
@@ -247,7 +246,7 @@ export function calculateEnforcement(input: EnforcementInput): EnforcementResult
     return emptyResult(input);
   }
 
-  const calculatedLoad = input.load * FIXED_LOAD_FACTOR;
+  const calculatedLoad = input.load;
   const revisionDays = billingDayCount;
   const totalMonths = revisionDays / DAYS_PER_MONTH;
   const totalUnits = Math.round(
@@ -284,13 +283,7 @@ export function calculateEnforcement(input: EnforcementInput): EnforcementResult
     const ed = edRate * units;
     const mcRate = mcRateFor(period.start);
     const mc = mcRate * units;
-    const isOldTariff = period.start < "2025-11-01";
-    const fixedLoad =
-      config.fixedBasis === "connection"
-        ? 1
-        : isOldTariff
-          ? input.load
-          : calculatedLoad;
+    const fixedLoad = config.fixedBasis === "connection" ? 1 : input.load;
     const fixed = config.fixed * fixedLoad * months;
 
     return {
@@ -314,9 +307,7 @@ export function calculateEnforcement(input: EnforcementInput): EnforcementResult
       fixedLoadLabel:
         config.fixedBasis === "connection"
           ? "Connection-based"
-          : isOldTariff
-            ? "Full sanctioned load"
-            : "Sanctioned load × 0.85",
+          : "Full sanctioned load (100%)",
       fixed,
       total: energy + ed + mc + fixed,
     };

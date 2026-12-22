@@ -52,9 +52,8 @@ Assessed units = Load (L) × Days per month (D) × Hours per day (H)
 - Total assessed units are rounded to whole units and allocated across tariff
   segments in proportion to their days.
 - Slab thresholds are multiplied by the segment's months. Fixed charges are
-  `tariff fixed rate × fixed load × months`, with the existing rule: full load
-  for the old tariff, 85% of load from the 2025–26 tariff onward, and one
-  connection for connection-based tariffs.
+  `tariff fixed rate × full load (100%) × months`, with one connection for
+  connection-based tariffs.
 - FPPCA is `(base energy + base fixed charges) × FPPCA% ÷ 100`.
 - **Enforcement × 2:** EC, ED, MC, fixed charges and FPPCA are each doubled.
   Units are not doubled. The doubled amounts are the "To be charged" values in
