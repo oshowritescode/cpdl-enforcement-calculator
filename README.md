@@ -1,9 +1,9 @@
 # CPDL Enforcement Calculator
 
 A separate Next.js 15 App Router portal for CPDL enforcement billing, built with
-the same red theme and the same **Already charged**, **Net summary** and
-**History** workflow as the CPDL Sundry Portal. The original Sundry Portal is
-not modified.
+a muted steel-blue theme and the same **Already charged**, **Net summary** and
+**History** workflow as the CPDL Sundry Portal. The original red Sundry Portal
+is not modified.
 
 ## Working areas
 
@@ -25,6 +25,10 @@ not modified.
 Everything is browser-only: consumer details, the charged ledger, drafts,
 results and history are stored in `localStorage`. There is no backend, login or
 database. Print or save a PDF for records you need to keep.
+
+Entered values and the latest calculated result remain saved until **Reset
+page** is used. Navigating to Already charged, Net summary or History and
+coming back restores the current case, including its result.
 
 ## Enforcement calculation
 
@@ -93,7 +97,7 @@ app/
   history/           Locally stored calculation history
   guide/             Reference guide for this portal
   layout.tsx         Shared shell, metadata and fonts
-  globals.css        Red theme, responsive and print styles
+  globals.css        Slate-blue theme, responsive and print styles
 components/
   consumer-details.tsx
   enforcement-calculator.tsx

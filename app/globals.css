@@ -7,42 +7,42 @@
   --font-scale: 1.07;
 
   /* Paper and ink ---------------------------------------------------------- */
-  --canvas: #edf0ea;
+  --canvas: #eef1f3;
   --paper: #ffffff;
-  --paper-2: #f7f8f5;
-  --wash: #f3f5f1;
+  --paper-2: #f7f9fa;
+  --wash: #f3f5f7;
 
-  --ink-900: #141a16;
-  --ink-800: #232c26;
-  --ink-700: #39423b;
-  --ink-600: #4e5851;
-  --ink-500: #5f6961;
-  --ink-400: #626c64;
+  --ink-900: #17212b;
+  --ink-800: #24313d;
+  --ink-700: #3a4855;
+  --ink-600: #4f5d69;
+  --ink-500: #64717c;
+  --ink-400: #6b7680;
 
-  --line: #dde2da;
-  --line-soft: #e9ece6;
-  --line-strong: #c7cec6;
-  --control-line: #8b968d;
+  --line: #dce2e8;
+  --line-soft: #e9eef2;
+  --line-strong: #c8d0d8;
+  --control-line: #8b98a4;
 
-  /* Signal red ------------------------------------------------------------- */
-  --accent: #b01020;
-  --accent-hover: #8e0d17;
-  --accent-active: #6f0a12;
-  --accent-text: #8e0d17;
-  --accent-tint: #fdf2f3;
-  --accent-tint-strong: #f7dfe1;
-  --accent-line: #f0cfd3;
+  /* Accent — muted steel blue ---------------------------------------------- */
+  --accent: #2f4f6b;
+  --accent-hover: #263f56;
+  --accent-active: #1c3043;
+  --accent-text: #2c4a63;
+  --accent-tint: #eff4f8;
+  --accent-tint-strong: #dde9f2;
+  --accent-line: #cddbe7;
   --accent-ink: #ffffff;
   --focus: var(--accent);
 
-  /* Instrument panels (red) ----------------------------------------------- */
-  --panel: #b01020;
-  --panel-2: #8e0d17;
+  /* Instrument panels (slate blue) ---------------------------------------- */
+  --panel: #2f4f6b;
+  --panel-2: #223c53;
   --panel-ink: #ffffff;
-  --panel-muted: #f6d9dc;
+  --panel-muted: #d8e3ec;
   --panel-accent: #ffffff;
-  --panel-line: rgba(255, 255, 255, 0.24);
-  --panel-glow: rgba(255, 255, 255, 0.16);
+  --panel-line: rgba(255, 255, 255, 0.22);
+  --panel-glow: rgba(255, 255, 255, 0.12);
 
   /* Solid neutral (destructive confirmation) ------------------------------- */
   --solid-bg: #1c2620;
@@ -57,7 +57,7 @@
   --warn-bg: #fbf4e6;
   --warn-line: #ecdabe;
 
-  /* Header (red bar) ------------------------------------------------------- */
+  /* Header (slate bar) ----------------------------------------------------- */
   --header-bg: var(--accent);
   --header-ink: #ffffff;
   --header-ink-muted: rgba(255, 255, 255, 0.78);
@@ -77,40 +77,40 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --canvas: #0e1310;
-  --paper: #161c18;
-  --paper-2: #1b221d;
-  --wash: #1e2620;
+  --canvas: #0f1419;
+  --paper: #161c22;
+  --paper-2: #1b2229;
+  --wash: #1f272f;
 
-  --ink-900: #edf1ec;
-  --ink-800: #dde4dd;
-  --ink-700: #c6cfc7;
-  --ink-600: #b0bbb2;
-  --ink-500: #9aa69c;
-  --ink-400: #8b968d;
+  --ink-900: #edf1f5;
+  --ink-800: #dde4ea;
+  --ink-700: #c6d0d9;
+  --ink-600: #b0bbc5;
+  --ink-500: #9aa6b1;
+  --ink-400: #8b97a2;
 
-  --line: #2b332d;
-  --line-soft: #242b26;
-  --line-strong: #3b453d;
-  --control-line: #66736a;
+  --line: #2a333c;
+  --line-soft: #232b33;
+  --line-strong: #3a4652;
+  --control-line: #66737f;
 
-  --accent: #c21829;
-  --accent-hover: #d71f30;
-  --accent-active: #b31726;
-  --accent-text: #f08086;
-  --accent-tint: #2a1215;
-  --accent-tint-strong: #3a171c;
-  --accent-line: #4a1b22;
+  --accent: #3f6a8a;
+  --accent-hover: #4b7a9e;
+  --accent-active: #345b77;
+  --accent-text: #9cc1dc;
+  --accent-tint: #15212b;
+  --accent-tint-strong: #1c2d3b;
+  --accent-line: #2a4153;
   --accent-ink: #ffffff;
-  --focus: #f08086;
+  --focus: #9cc1dc;
 
-  --panel: #c21829;
-  --panel-2: #a31422;
+  --panel: #3f6a8a;
+  --panel-2: #2f526c;
   --panel-ink: #ffffff;
-  --panel-muted: #f8d9dd;
+  --panel-muted: #d7e4ee;
   --panel-accent: #ffffff;
-  --panel-line: rgba(255, 255, 255, 0.22);
-  --panel-glow: rgba(255, 255, 255, 0.14);
+  --panel-line: rgba(255, 255, 255, 0.2);
+  --panel-glow: rgba(255, 255, 255, 0.1);
 
   --solid-bg: #e7ece6;
   --solid-hover: #f3f6f2;
@@ -4480,19 +4480,19 @@ input[type="number"]::-webkit-inner-spin-button {
     --line: #d0d5dd;
     --line-soft: #e4e7ec;
     --line-strong: #b9c0c8;
-    --accent: #b01020;
-    --accent-hover: #8e0d17;
-    --accent-active: #6f0a12;
-    --accent-text: #8e0d17;
-    --accent-tint: #fdf2f3;
-    --accent-tint-strong: #f7dfe1;
-    --accent-line: #f0cfd3;
+    --accent: #2f4f6b;
+    --accent-hover: #263f56;
+    --accent-active: #1c3043;
+    --accent-text: #2c4a63;
+    --accent-tint: #eff4f8;
+    --accent-tint-strong: #dde9f2;
+    --accent-line: #cddbe7;
     --accent-ink: #ffffff;
-    --focus: #b01020;
-    --panel: #b01020;
-    --panel-2: #8e0d17;
+    --focus: #2f4f6b;
+    --panel: #2f4f6b;
+    --panel-2: #223c53;
     --panel-ink: #ffffff;
-    --panel-muted: #f6d9dc;
+    --panel-muted: #d8e3ec;
     --panel-accent: #ffffff;
     --panel-line: rgba(255, 255, 255, 0.24);
     --panel-glow: rgba(255, 255, 255, 0.16);
@@ -5400,9 +5400,9 @@ input[type="number"]::-webkit-inner-spin-button {
     print-color-adjust: exact;
   }
 
-  /* Keep the grand total row on the red panel in the printed PDF.
+  /* Keep the grand total row on the slate panel in the printed PDF.
      The generic `.data-table tfoot td` print rule forces accent-tint
-     with !important, which was wiping out this row's red background. */
+     with !important, which was wiping out this row's panel background. */
   .net-compare tfoot tr.grand td {
     background: var(--panel) !important;
     color: var(--panel-ink) !important;

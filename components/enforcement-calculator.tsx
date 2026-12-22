@@ -180,9 +180,7 @@ function isStoredResult(value: unknown): value is StoredResult {
 
   const data = value as Record<string, unknown>;
   const estimate = data.estimate as Record<string, unknown> | undefined;
-  const enforcement = estimate?.enforcement as
-    | Record<string, unknown>
-    | undefined;
+  const base = estimate?.base as Record<string, unknown> | undefined;
   const status = data.status as Record<string, unknown> | undefined;
 
   return (
@@ -192,12 +190,15 @@ function isStoredResult(value: unknown): value is StoredResult {
     isTariffKey(estimate.category) &&
     typeof estimate.total === "number" &&
     typeof estimate.units === "number" &&
+    typeof estimate.totalMonths === "number" &&
+    typeof estimate.from === "string" &&
+    typeof estimate.to === "string" &&
     (estimate.unit === "kWh" || estimate.unit === "kVAh") &&
     Array.isArray(estimate.rows) &&
     Array.isArray(estimate.segments) &&
-    !!enforcement &&
-    typeof enforcement === "object" &&
-    typeof enforcement.totalMonths === "number" &&
+    !!base &&
+    typeof base === "object" &&
+    typeof base.total === "number" &&
     !!status &&
     typeof status === "object" &&
     typeof status.message === "string" &&

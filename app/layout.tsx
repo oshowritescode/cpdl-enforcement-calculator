@@ -31,10 +31,10 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#edf0ea",
+  themeColor: "#eef1f3",
 };
 
-const themeInit = `(function(){try{var k="cpdl-theme";var s=localStorage.getItem(k);var t=s==="light"||s==="dark"?s:"light";document.documentElement.dataset.theme=t;document.addEventListener("DOMContentLoaded",function(){var c=t==="dark"?"#0e1310":"#edf0ea";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=c;});});}catch(e){}})();`;
+const themeInit = `(function(){try{var k="cpdl-theme";var s=localStorage.getItem(k);var t=s==="light"||s==="dark"?s:"light";document.documentElement.dataset.theme=t;document.addEventListener("DOMContentLoaded",function(){var c=t==="dark"?"#0f1419":"#eef1f3";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=c;});});}catch(e){}})();`;
 
 export default function RootLayout({
   children,

@@ -17,7 +17,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 const navigation = [
   {
     href: "/to-be-charged",
-    label: "To be charged",
+    label: "Enforcement Calculator",
     icon: Calculator,
   },
   {
@@ -69,9 +69,7 @@ export function SiteHeader() {
           </span>
           <span className="brand-text">
             <span className="brand-name">CPDL</span>
-            <span className="brand-sub">
-              Chandigarh Power Distribution Limited
-            </span>
+            <span className="brand-sub">Enforcement Calculator</span>
           </span>
         </Link>
 

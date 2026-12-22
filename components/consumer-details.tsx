@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { IdCard } from "lucide-react";
 import {
+  CONSUMER_UPDATED_EVENT,
   DIVISIONS,
   EMPTY_CONSUMER,
   PREMISES_TYPES,
@@ -17,7 +18,16 @@ export function ConsumerDetailsCard() {
   const [details, setDetails] = useState<ConsumerDetails>(EMPTY_CONSUMER);
 
   useEffect(() => {
-    setDetails(readConsumer());
+    function refresh() {
+      setDetails(readConsumer());
+    }
+
+    refresh();
+    window.addEventListener(CONSUMER_UPDATED_EVENT, refresh);
+
+    return () => {
+      window.removeEventListener(CONSUMER_UPDATED_EVENT, refresh);
+    };
   }, []);
 
   function update(field: keyof ConsumerDetails, value: string) {

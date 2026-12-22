@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 
 const THEME_KEY = "cpdl-theme";
-const THEME_COLORS = { light: "#edf0ea", dark: "#0e1310" } as const;
+const THEME_COLORS = { light: "#eef1f3", dark: "#0f1419" } as const;
 
 type Theme = keyof typeof THEME_COLORS;
 
